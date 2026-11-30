@@ -1306,7 +1306,7 @@ def get_customer_billables(customer_type, customer_id):
         v = vessels.setdefault(p['vcn_id'], {
             'vcn_id': p['vcn_id'], 'vcn_doc_num': p['vcn_doc_num'],
             'vessel_name': p['vessel_name'], 'via_number': p['via_number'] or '',
-            'ldud_status': p['ldud_status'],
+            'ldud_status': p['ldud_status'], 'ldud_id': p['ldud_id'],
             'stage': stage,
             'lines': [], 'total_amount': 0.0,
         })

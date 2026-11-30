@@ -327,7 +327,9 @@ function renderVessels(vessels) {
             ? `<span class="ldud-badge" style="background:#d1fae5;color:#065f46;">ACTUAL · LDUD ${v.ldud_status}</span>`
             : `<span class="ldud-badge" style="background:#fef3c7;color:#92400e;">PRO FORMA · LDUD ${v.ldud_status || 'Open'}</span>`;
         const proformaBtn = `<button class="btn btn-primary" style="font-size:10px;padding:3px 10px;"
-            onclick="event.stopPropagation();openProforma(${vi},'${ct}',${cid},${v.vcn_id})">🖨 Pro Forma Invoice</button>`;
+            onclick="event.stopPropagation();openProforma(${vi},'${ct}',${cid},${v.vcn_id})">🖨 Pro Forma Invoice</button>`
+            + (actual && v.ldud_id ? ` <button class="btn btn-secondary" style="font-size:10px;padding:3px 10px;"
+            onclick="event.stopPropagation();viewProofDocs('LDUD01',${v.ldud_id})">📄 View Documents</button>` : '');
         const rows = v.lines.map((l, li) => actual ? `
               <tr>
                 <td><input type="checkbox" class="bl-chk" data-vi="${vi}" data-li="${li}" onchange="recalcSel()"></td>
