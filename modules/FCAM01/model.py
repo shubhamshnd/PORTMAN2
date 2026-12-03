@@ -160,7 +160,7 @@ def get_customer_rates_map(customer_type, customer_id, as_of_date=None, cur=None
           AND ah.agreement_status = 'Approved'
           AND ah.is_active = 1
           AND ah.valid_from <= %s
-          AND (ah.valid_to IS NULL OR ah.valid_to >= %s)
+          AND (NULLIF(ah.valid_to, '') IS NULL OR ah.valid_to >= %s)
         ORDER BY ah.valid_from DESC, ah.id DESC, al.id
     ''', [customer_type, customer_id, as_of_date, as_of_date])
     rows = cur.fetchall()
@@ -199,7 +199,7 @@ def get_customer_rate(customer_type, customer_id, service_type_id, as_of_date=No
               AND ah.agreement_status = 'Approved'
               AND ah.is_active = 1
               AND ah.valid_from <= %s
-              AND (ah.valid_to IS NULL OR ah.valid_to >= %s)
+              AND (NULLIF(ah.valid_to, '') IS NULL OR ah.valid_to >= %s)
             ORDER BY ah.valid_from DESC
             LIMIT 1
         ''', [customer_type, customer_id, service_type_id, cargo_name, as_of_date, as_of_date])
@@ -219,7 +219,7 @@ def get_customer_rate(customer_type, customer_id, service_type_id, as_of_date=No
           AND ah.agreement_status = 'Approved'
           AND ah.is_active = 1
           AND ah.valid_from <= %s
-          AND (ah.valid_to IS NULL OR ah.valid_to >= %s)
+          AND (NULLIF(ah.valid_to, '') IS NULL OR ah.valid_to >= %s)
         ORDER BY ah.valid_from DESC
         LIMIT 1
     ''', [customer_type, customer_id, service_type_id, as_of_date, as_of_date])

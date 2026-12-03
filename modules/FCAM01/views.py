@@ -109,6 +109,10 @@ def save_header():
     if not data.get('id') and not perms['can_add']:
         return jsonify({'success': False, 'error': 'No add permission'})
 
+    # A blank "Valid To" means open-ended: store NULL, not '' (which sorts
+    # before every date and made the agreement look expired to rate lookups).
+    if 'valid_to' in data:
+        data['valid_to'] = data['valid_to'] or None
     data['created_by'] = session.get('username')
     data['created_date'] = __import__('datetime').datetime.now().strftime('%Y-%m-%d')
 

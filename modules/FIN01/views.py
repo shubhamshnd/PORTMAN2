@@ -963,7 +963,7 @@ def get_customer_agreements(customer_id):
         AND is_active = 1
         AND agreement_status = 'Approved'
         AND valid_from <= %s
-        AND (valid_to IS NULL OR valid_to >= %s)
+        AND (NULLIF(valid_to, '') IS NULL OR valid_to >= %s)
         ORDER BY valid_from DESC
     ''', [customer_id, today, today])
     rows = cur.fetchall()
@@ -1025,7 +1025,7 @@ def get_agreement_rate(customer_type, customer_id, service_type_id):
                 AND ca.is_active = 1
                 AND ca.agreement_status = 'Approved'
                 AND ca.valid_from <= %s
-                AND (ca.valid_to IS NULL OR ca.valid_to >= %s)
+                AND (NULLIF(ca.valid_to, '') IS NULL OR ca.valid_to >= %s)
                 ORDER BY ca.valid_from DESC
                 LIMIT 1
             ''', [customer_type, customer_id, service_type_id, cargo_name, today, today])
@@ -1046,7 +1046,7 @@ def get_agreement_rate(customer_type, customer_id, service_type_id):
             AND ca.is_active = 1
             AND ca.agreement_status = 'Approved'
             AND ca.valid_from <= %s
-            AND (ca.valid_to IS NULL OR ca.valid_to >= %s)
+            AND (NULLIF(ca.valid_to, '') IS NULL OR ca.valid_to >= %s)
             ORDER BY ca.valid_from DESC
             LIMIT 1
         ''', [customer_type, customer_id, service_type_id, today, today])
@@ -1090,7 +1090,7 @@ def get_cargo_rates(customer_type, customer_id, service_type_id):
             AND ca.is_active = 1
             AND ca.agreement_status = 'Approved'
             AND ca.valid_from <= %s
-            AND (ca.valid_to IS NULL OR ca.valid_to >= %s)
+            AND (NULLIF(ca.valid_to, '') IS NULL OR ca.valid_to >= %s)
             ORDER BY ca.valid_from DESC
         ''', [customer_type, customer_id, service_type_id, today, today])
     rows = [dict(r) for r in cur.fetchall()]

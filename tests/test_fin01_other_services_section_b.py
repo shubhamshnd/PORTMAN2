@@ -168,3 +168,17 @@ def test_the_customer_picker_is_sorted_by_name():
     assert "rows.sort(key=lambda r: (r['name'] or '').upper())" in body
     # the billable counts no longer drive the order, only the label
     assert 'actual_count' not in body.split('rows.sort')[1]
+
+
+def test_open_ended_agreement_saved_with_blank_valid_to_still_prices():
+    """Prod bug: FCAM01 stored a blank "Valid To" as '' (not NULL), which failed
+    `valid_to IS NULL OR valid_to >= today`, so the rate never reached section B."""
+    conn = get_db(); cur = get_cursor(conn)
+    cid, rec, ag, _ = _setup(cur)
+    cur.execute("UPDATE customer_agreements SET valid_to='' WHERE id=%s", [ag])
+    conn.commit(); conn.close()
+    try:
+        [line] = model.get_unbilled_services('Customer', cid)
+        assert line['rate'] == RATE
+    finally:
+        _teardown(cid, rec, ag)
