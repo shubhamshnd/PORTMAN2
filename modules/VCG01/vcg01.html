@@ -13,8 +13,10 @@
     {% if permissions.can_delete %}<button class="btn btn-delete" onclick="deleteSelected()">Delete Selected</button>{% endif %}
     {% if permissions.can_add or permissions.can_edit %}<button class="btn btn-save" onclick="saveAll()">Save (Ctrl+S)</button>{% endif %}
     <button class="btn" onclick="downloadTemplate()" style="background:#17a2b8;color:#fff;">Download Template</button>
+    {# Upload CSV hidden on request; remove this comment wrapper to restore.
     {% if permissions.can_add %}<button class="btn" onclick="document.getElementById('uploadFile').click()" style="background:#28a745;color:#fff;">Upload CSV</button>
     <input type="file" id="uploadFile" accept=".csv" style="display:none" onchange="bulkUpload(this)">{% endif %}
+    #}
     <div class="row-info">Rows: <span id="rowCount">0</span> / <span id="totalCount">0</span></div>
 </div>
 
