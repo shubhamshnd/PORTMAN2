@@ -1,4 +1,5 @@
 import base64
+import re
 import smtplib
 import threading
 from email.mime.application import MIMEApplication
@@ -95,18 +96,27 @@ def build_approval_mail_html(
 """
 
 
-def get_smtp_config():
-    """Return smtp_config row as dict, or None if table empty/missing."""
+def get_smtp_config(scope='general'):
+    """Return the smtp_config row for a scope as dict, or None if none at all.
+
+    A scope with no row of its own (finance before anyone sets it up) sends
+    through the general account, so mail never stalls on a missing config."""
     conn = get_db()
     cur = get_cursor(conn)
-    cur.execute('SELECT * FROM smtp_config ORDER BY id LIMIT 1')
+    cur.execute("""SELECT * FROM smtp_config WHERE scope IN (%s, 'general')
+                   ORDER BY (scope = %s) DESC, id LIMIT 1""", [scope, scope])
     row = cur.fetchone()
     conn.close()
     return dict(row) if row else None
 
 
+def split_addresses(text):
+    """'a@x.com; b@y.com, c@z.com' -> ['a@x.com', 'b@y.com', 'c@z.com']."""
+    return [a.strip() for a in re.split(r'[;,\s]+', text or '') if a.strip()]
+
+
 def queue_mail(to_email, to_name, subject, body_html, module_code=None, ref_id=None,
-               attachment_name=None, attachment_bytes=None):
+               attachment_name=None, attachment_bytes=None, cc_email=None, scope='general'):
     """Insert a pending mail into mail_queue. Safe to call from any view.
 
     A single optional attachment rides along base64-encoded in the row, so the
@@ -119,10 +129,10 @@ def queue_mail(to_email, to_name, subject, body_html, module_code=None, ref_id=N
     cur = get_cursor(conn)
     cur.execute("""
         INSERT INTO mail_queue (to_email, to_name, subject, body_html, module_code, ref_id,
-                                attachment_name, attachment_b64)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                attachment_name, attachment_b64, cc_email, scope)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     """, [to_email, to_name, subject, body_html, module_code, ref_id,
-          attachment_name if b64 else None, b64])
+          attachment_name if b64 else None, b64, cc_email or None, scope])
     conn.commit()
     conn.close()
 
@@ -186,11 +196,8 @@ def notify_module_approver(module_code, subject, body_html, ref_id=None, fallbac
 
 
 def process_mail_queue():
-    """Called by scheduler. Reads smtp_config, sends all pending mails."""
-    cfg = get_smtp_config()
-    if not cfg or not cfg.get('is_enabled'):
-        return  # kill-switch off
-
+    """Called by scheduler. Sends all pending mails, each through its scope's
+    SMTP account; a scope whose account is switched off holds its mail."""
     conn = get_db()
     cur = get_cursor(conn)
     cur.execute("""
@@ -201,8 +208,14 @@ def process_mail_queue():
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
 
+    cfgs = {}
     for mail in rows:
-        _send_one(mail, cfg)
+        scope = mail.get('scope') or 'general'
+        if scope not in cfgs:
+            cfgs[scope] = get_smtp_config(scope)
+        cfg = cfgs[scope]
+        if cfg and cfg.get('is_enabled'):
+            _send_one(mail, cfg)
 
 
 def build_message(mail, cfg):
@@ -221,7 +234,9 @@ def build_message(mail, cfg):
         msg.attach(body)
     msg['Subject'] = mail['subject']
     msg['From'] = f"{cfg.get('from_name') or FROM_NAME} <{cfg['from_email']}>"
-    msg['To'] = mail['to_email']
+    msg['To'] = ', '.join(split_addresses(mail['to_email']))
+    if mail.get('cc_email'):
+        msg['Cc'] = ', '.join(split_addresses(mail['cc_email']))
     return msg
 
 
@@ -236,7 +251,9 @@ def _send_one(mail, cfg):
         if cfg.get('use_tls'):
             server.starttls()
         server.login(cfg['username'], cfg['password'])
-        server.sendmail(cfg['from_email'], [mail['to_email']], msg.as_string())
+        server.sendmail(cfg['from_email'],
+                       split_addresses(mail['to_email']) + split_addresses(mail.get('cc_email')),
+                       msg.as_string())
         server.quit()
 
         cur.execute("""

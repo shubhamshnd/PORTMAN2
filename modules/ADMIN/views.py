@@ -571,12 +571,22 @@ def delete_port_bank():
 
 # ── SMTP Config ───────────────────────────────────────────────────────────────
 
+# general: every system mail. finance: pro-forma invoices, sent from the
+# accounts mailbox with its own default CC list and signature.
+MAIL_SCOPES = ('general', 'finance')
+
+
+def _mail_scope(value):
+    return value if value in MAIL_SCOPES else 'general'
+
+
 @bp.route('/api/smtp-config')
 @admin_required
 def get_smtp_config_route():
     conn = get_db()
     cur = get_cursor(conn)
-    cur.execute('SELECT * FROM smtp_config ORDER BY id LIMIT 1')
+    cur.execute('SELECT * FROM smtp_config WHERE scope=%s',
+                [_mail_scope(request.args.get('scope'))])
     row = cur.fetchone()
     conn.close()
     return jsonify(dict(row) if row else {})
@@ -586,13 +596,15 @@ def get_smtp_config_route():
 @admin_required
 def save_smtp_config_route():
     data = request.json
+    scope = _mail_scope(data.get('scope'))
     conn = get_db()
     cur = get_cursor(conn)
-    cur.execute('SELECT id FROM smtp_config ORDER BY id LIMIT 1')
+    cur.execute('SELECT id FROM smtp_config WHERE scope=%s', [scope])
     existing = cur.fetchone()
     now = __import__('datetime').datetime.now()
-    fields = ['host', 'port', 'username', 'password', 'from_email', 'from_name',
-              'use_tls', 'is_enabled', 'schedule_minutes']
+    data['scope'] = scope
+    fields = ['scope', 'host', 'port', 'username', 'password', 'from_email', 'from_name',
+              'use_tls', 'is_enabled', 'schedule_minutes', 'default_cc', 'signature']
     vals = [data.get(f) for f in fields] + [session.get('username'), now]
     if existing:
         sets = ', '.join(f'{f}=%s' for f in fields)
@@ -653,7 +665,7 @@ def get_mail_queue():
         SELECT id, to_email, to_name, subject, status, retry_count, max_retries,
                to_char(created_at, 'DD-MM-YYYY HH24:MI') AS created_at,
                to_char(sent_at,    'DD-MM-YYYY HH24:MI') AS sent_at,
-               error_message, module_code, ref_id
+               error_message, module_code, ref_id, cc_email, scope
         FROM mail_queue ORDER BY id DESC LIMIT 200
     """)
     rows = cur.fetchall()

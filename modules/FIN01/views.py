@@ -1,4 +1,6 @@
+import re
 from datetime import datetime
+from html import escape as html_escape
 from urllib.parse import quote
 
 from flask import render_template, request, redirect, url_for, session, jsonify, make_response
@@ -7,6 +9,7 @@ from . import model
 from . import proforma_pdf
 from database import get_user_permissions, get_db, get_cursor, get_module_config
 from mail_service import (notify_module_approver, get_module_approver_info,
+                          get_smtp_config, split_addresses,
                           build_approval_mail_html, queue_mail, trigger_mail_processing)
 
 
@@ -711,6 +714,7 @@ def proforma_invoice(customer_type, customer_id, vcn_id):
         ref_no=ctx['ref_no'],
         customer=ctx['customer'],
         vessel_name=ctx['vessel_name'],
+        mail=_proforma_mail_draft(ctx),
         subtotal_fmt=_inr(ctx['total']),
         no_rate=any(r['rate'] == 0 for r in ctx['rows'] if r['rate'] is not None))
 
@@ -736,8 +740,10 @@ def proforma_invoice_pdf(customer_type, customer_id, vcn_id):
 def send_proforma(customer_type, customer_id, vcn_id):
     """Mail the pro-forma PDF to the customer's VCUM01 contact address.
 
-    The recipient is never taken from the request — only from the customer
-    master — so the button cannot be used to mail an invoice anywhere else."""
+    The To address is never taken from the request — only from the customer
+    master. CC, subject and body are finance's to edit in the send dialog;
+    whatever they leave out falls back to the finance mail config's draft.
+    Goes out through the finance SMTP scope."""
     if 'user_id' not in session:
         return jsonify({'success': False, 'error': 'Not logged in'}), 401
 
@@ -756,55 +762,73 @@ def send_proforma(customer_type, customer_id, vcn_id):
                         f"{ctx['customer'].get('name') or 'This customer'} has no contact "
                         f"email in {master}. Add one there and try again."}), 400
 
+    draft = _proforma_mail_draft(ctx)
+    data = request.get_json(silent=True) or {}
+    cc = split_addresses(data['cc'] if 'cc' in data else draft['cc'])
+    bad = [a for a in cc if not _EMAIL_RE.match(a)]
+    if bad:
+        return jsonify({'success': False, 'error': 'Invalid CC address: ' + ', '.join(bad)}), 400
+    subject = ' '.join((data.get('subject') or '').split()) or draft['subject']
+    body = (data.get('body') or '').strip() or draft['body']
+
     queue_mail(
         to_email,
         ctx['customer'].get('contact_person') or ctx['customer'].get('name'),
-        f"Pro-Forma Invoice {ctx['ref_no']} - {ctx['vessel_name']} - Rs. {_inr(ctx['total'])}",
-        _proforma_mail_html(ctx),
+        subject,
+        _text_to_html(body),
         module_code='FIN01',
         ref_id=vcn_id,
         attachment_name=_proforma_filename(ctx),
         attachment_bytes=proforma_pdf.render(ctx),
+        cc_email='; '.join(cc),
+        scope='finance',
     )
     trigger_mail_processing()
     return jsonify({'success': True, 'to_email': to_email})
 
 
-def _proforma_mail_html(ctx):
-    """Covering note — the figures live in the attached PDF."""
-    greeting = (ctx['customer'].get('contact_person')
-                or ctx['customer'].get('name') or 'Sir/Madam')
-    def _tr(label, amount, weight='400', pad=10):
-        return (f'<tr><td style="padding:5px 10px 5px {pad}px;'
-                f'border-bottom:1px solid #e2e8f0;font-weight:{weight};">{label}</td>'
-                f'<td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;'
-                f'text-align:right;font-weight:{weight};">'
-                f'{"" if amount is None else "Rs. " + _inr(amount)}</td></tr>')
+_EMAIL_RE = re.compile(r'^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$')
 
-    # Same shape as the PDF: service heading, then the cargo it was charged on.
-    rows = ''.join(_tr(r['label'], r['amount'],
-                       weight='400' if r.get('indent') else '600',
-                       pad=26 if r.get('indent') else 10)
-                   for r in ctx['rows'])
-    if ctx['tax_rows']:
-        rows += _tr('Sub Total', ctx['subtotal'], '600')
-        rows += ''.join(_tr(t['label'], t['amount']) for t in ctx['tax_rows'])
-    return f"""
-<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1a202c;">
-  <p>Dear {greeting},</p>
-  <p>Please find attached the pro-forma invoice <b>{ctx['ref_no']}</b>
-     dated {ctx['date_str']} for <b>{ctx['vessel_name']}</b>.</p>
-  <table style="border-collapse:collapse;font-size:13px;margin:14px 0;min-width:340px;">
-    {rows}
-    <tr><td style="padding:7px 10px;font-weight:700;">Total</td>
-        <td style="padding:7px 10px;font-weight:700;text-align:right;">Rs. {_inr(ctx['total'])}</td></tr>
-  </table>
-  <p style="font-size:12px;color:#4a5568;">{ctx['payment_note']}</p>
-  <p style="font-size:12px;color:#718096;">
-     This is a pro-forma invoice issued for your reference; it is not a tax invoice.</p>
-  <p style="font-size:12px;color:#718096;margin-top:18px;">
-     JSW JNPA Liquid Terminals &ndash; Portbird JNPA</p>
-</div>"""
+
+def _proforma_services_label(ctx):
+    """'Wharfage, Pipeline & Toll Charges': the services on the document, in
+    document order, the way finance writes them in the subject line."""
+    names = []
+    for l in (ctx.get('vessel') or {}).get('lines') or []:
+        n = (l.get('service_name') or l.get('service_code') or '').strip()
+        if n and n not in names:
+            names.append(n)
+    if not names:
+        return ''
+    label = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' & ' + names[-1]
+    return label if label.lower().endswith('charges') else label + ' Charges'
+
+
+def _proforma_mail_draft(ctx):
+    """The mail as it first appears in the send dialog, in finance's format:
+    'JSW JNPT-Proforma Invoice-<vessel>-<services>', a short covering note and
+    the finance signature. Default CC comes from the finance mail config."""
+    cfg = get_smtp_config('finance') or {}
+    if cfg.get('scope') != 'finance':   # fell back to general: no CC/signature
+        cfg = {}
+    subject = '-'.join(x for x in ('JSW JNPT-Proforma Invoice',
+                                   (ctx.get('vessel_name') or '').strip(),
+                                   _proforma_services_label(ctx)) if x)
+    body = 'Dear Team,\n\nPlease find attached Proforma Invoice copies.'
+    if (cfg.get('signature') or '').strip():
+        body += '\n\n\n--\n' + cfg['signature'].strip()
+    return {
+        'to': (ctx['customer'].get('contact_email') or '').strip(),
+        'cc': cfg.get('default_cc') or '',
+        'subject': subject,
+        'body': body,
+    }
+
+
+def _text_to_html(text):
+    """Plain text from the send dialog -> a mail body that keeps its lines."""
+    return ('<div style="font-family:Calibri,Segoe UI,Arial,sans-serif;font-size:14px;">'
+            + html_escape(text).replace('\n', '<br>\n') + '</div>')
 
 
 @bp.route('/api/module/FIN01/bill/approve', methods=['POST'])

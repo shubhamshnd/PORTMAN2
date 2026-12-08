@@ -49,13 +49,68 @@ def test_from_name_is_the_jsw_one_and_config_still_wins():
 
 
 def test_send_route_takes_the_address_from_the_master_only():
-    """The recipient must never come off the request — otherwise the Send
-    button becomes a way to mail an invoice to any address."""
+    """The To address must never come off the request. CC, subject and body
+    are finance's to edit in the send dialog."""
     src = Path('modules/FIN01/views.py').read_text(encoding='utf-8')
     body = src[src.index('def send_proforma('):]
-    body = body[:body.index('\ndef _proforma_mail_html')]
-    assert "ctx['customer'].get('contact_email')" in body
-    assert not re.search(r"request\.(json|args|form)[^\n]*email", body)
+    body = body[:body.index('\n_EMAIL_RE')]
+    assert "to_email = (ctx['customer'].get('contact_email')" in body
+    assert not re.search(r"data[^\n]*\bto\b", body)
+    assert "scope='finance'" in body
+
+
+def test_cc_goes_on_the_header_and_the_envelope(monkeypatch):
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def starttls(self): pass
+        def login(self, *a): pass
+        def quit(self): pass
+        def sendmail(self, frm, rcpts, raw): sent['rcpts'] = rcpts
+
+    class FakeCur:
+        def execute(self, *a): pass
+
+    class FakeConn:
+        def commit(self): pass
+        def close(self): pass
+
+    monkeypatch.setattr(mail_service.smtplib, 'SMTP', FakeSMTP)
+    monkeypatch.setattr(mail_service, 'get_db', lambda: FakeConn())
+    monkeypatch.setattr(mail_service, 'get_cursor', lambda c: FakeCur())
+
+    row = _row(id=1, retry_count=0, max_retries=3,
+               to_email='a@cust.com; b@cust.com', cc_email='x@jsw.in, y@jsw.in')
+    assert mail_service.build_message(row, CFG)['Cc'] == 'x@jsw.in, y@jsw.in'
+    assert mail_service.build_message(row, CFG)['To'] == 'a@cust.com, b@cust.com'
+    mail_service._send_one(row, dict(CFG, username='u', password='p'))
+    assert sent['rcpts'] == ['a@cust.com', 'b@cust.com', 'x@jsw.in', 'y@jsw.in']
+
+
+def test_draft_follows_the_finance_format(monkeypatch):
+    from modules.FIN01 import views
+    monkeypatch.setattr(views, 'get_smtp_config', lambda scope: {
+        'scope': 'finance', 'default_cc': 'acc@jsw.in', 'signature': 'Mr. Rohan Patil'})
+    ctx = {'vessel_name': 'KESTREL', 'customer': {'contact_email': 'c@iocl.in'},
+           'vessel': {'lines': [{'service_name': 'Wharfage'}, {'service_name': 'Pipeline'},
+                                {'service_name': 'Wharfage'}, {'service_name': 'Toll'}]}}
+    d = views._proforma_mail_draft(ctx)
+    assert d['subject'] == 'JSW JNPT-Proforma Invoice-KESTREL-Wharfage, Pipeline & Toll Charges'
+    assert d['cc'] == 'acc@jsw.in' and d['to'] == 'c@iocl.in'
+    assert d['body'].startswith('Dear Team,') and d['body'].endswith('--\nMr. Rohan Patil')
+
+    ctx['vessel'] = {'lines': [{'service_name': 'Shore Gangway Charges'}]}
+    ctx['vessel_name'] = 'MT LYAN TRADER'
+    assert (views._proforma_mail_draft(ctx)['subject']
+            == 'JSW JNPT-Proforma Invoice-MT LYAN TRADER-Shore Gangway Charges')
+
+    # no finance row yet: general config comes back, its CC/signature unused
+    monkeypatch.setattr(views, 'get_smtp_config', lambda scope: {'scope': 'general'})
+    d = views._proforma_mail_draft(ctx)
+    assert d['cc'] == '' and '--' not in d['body']
+    assert views._text_to_html('a <b>\nc').count('<br>') == 1
+    assert '&lt;b&gt;' in views._text_to_html('a <b>\nc')
 
 
 def test_billables_are_clubbed_by_service_not_parcel():

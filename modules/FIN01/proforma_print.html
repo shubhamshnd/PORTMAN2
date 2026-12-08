@@ -21,6 +21,11 @@
             padding: 6px 14px; font-size: 12px; }
     .status { font-size: 12px; font-weight: 600; }
     iframe { flex: 1; width: 100%; border: none; }
+    .fld { display: block; font-size: 12px; font-weight: 600; color: #2d3748; margin-bottom: 10px; }
+    .fld input, .fld textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px;
+           padding: 6px 8px; font: 13px Segoe UI, Calibri, Arial, sans-serif;
+           border: 1px solid #cbd5e0; border-radius: 4px; }
+    .fld .ro { margin-top: 4px; font-weight: 400; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -41,22 +46,24 @@
 
 <iframe id="pdf" src="{{ pdf_url }}" title="Pro-Forma Invoice {{ ref_no }}"></iframe>
 
-<!-- Send confirmation — the address comes from the customer master, never from here -->
+<!-- Send dialog: To comes from the customer master; CC, subject and body are editable -->
 <div id="sendModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);
      z-index:999;align-items:center;justify-content:center;">
-  <div style="background:#fff;border-radius:8px;padding:24px;max-width:440px;width:90%;">
-    <h3 style="margin:0 0 10px;font-size:16px;">✉ Send Pro-Forma Invoice</h3>
-    <p style="font-size:13px;color:#4a5568;margin:0 0 6px;">
-      Mail <b>{{ ref_no }}</b> with the PDF attached to:
-    </p>
-    <p style="font-size:13px;margin:0 0 14px;">
-      <b>{{ customer.contact_email or 'no contact email on record' }}</b><br>
-      <span style="color:#718096;font-size:12px;">
-        {{ customer.name }} — from the customer master (VCUM01/VAM01)
-      </span>
-    </p>
-    <div id="sendError" style="color:#e53e3e;font-size:12px;min-height:16px;"></div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+  <div style="background:#fff;border-radius:8px;padding:22px;max-width:640px;width:92%;">
+    <h3 style="margin:0 0 12px;font-size:16px;">✉ Send Pro-Forma Invoice</h3>
+    <label class="fld">To
+      <div class="ro">{{ mail.to or 'no contact email on record' }}
+        <span style="color:#718096;font-size:11px;">— {{ customer.name }}, from the customer master (VCUM01/VAM01)</span></div>
+    </label>
+    <label class="fld">Cc <span style="color:#718096;font-weight:400;">(separate with ; or ,)</span>
+      <textarea id="mailCc" rows="2">{{ mail.cc }}</textarea></label>
+    <label class="fld">Subject
+      <input id="mailSubject" type="text" value="{{ mail.subject }}"></label>
+    <label class="fld">Message
+      <textarea id="mailBody" rows="10">{{ mail.body }}</textarea></label>
+    <div style="font-size:12px;color:#4a5568;">📎 Pro-Forma Invoice {{ ref_no | replace('/', '-') }}.pdf</div>
+    <div id="sendError" style="color:#e53e3e;font-size:12px;min-height:16px;margin-top:6px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
       <button class="btn btn-close" onclick="document.getElementById('sendModal').style.display='none'">Cancel</button>
       <button class="btn btn-send" id="sendConfirm" onclick="sendProforma()">Send</button>
     </div>
@@ -83,7 +90,12 @@ async function sendProforma() {
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
         const res = await fetch(SEND_URL, {method: 'POST',
-                                headers: {'Content-Type': 'application/json'}, body: '{}'});
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                cc:      document.getElementById('mailCc').value,
+                subject: document.getElementById('mailSubject').value,
+                body:    document.getElementById('mailBody').value,
+            })});
         const j = await res.json();
         if (!j.success) { err.textContent = j.error || 'Send failed'; return; }
         document.getElementById('sendModal').style.display = 'none';

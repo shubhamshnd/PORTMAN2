@@ -389,6 +389,13 @@
         <h3>SMTP Configuration</h3>
         <div class="toolbar" style="flex-wrap:wrap;gap:10px;align-items:center;">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
+                Scope:
+                <select id="smtpScope" onchange="loadSmtpConfig()" style="padding:5px;">
+                    <option value="general">General (system mail)</option>
+                    <option value="finance">Finance (pro-forma invoices)</option>
+                </select>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
                 Mail Enabled:
                 <label class="smtp-toggle">
                     <input type="checkbox" id="smtpEnabled">
@@ -405,7 +412,7 @@
             <div class="config-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
                 <label>Host:<br><input type="text" id="smtpHost" placeholder="smtp-mail.outlook.com" style="width:100%;padding:6px;box-sizing:border-box;"></label>
                 <label>Port:<br><input type="number" id="smtpPort" placeholder="587" style="width:100%;padding:6px;box-sizing:border-box;"></label>
-                <label>Schedule (minutes):<br><input type="number" id="smtpSchedule" min="1" placeholder="5" style="width:100%;padding:6px;box-sizing:border-box;"></label>
+                <label id="smtpScheduleWrap">Schedule (minutes):<br><input type="number" id="smtpSchedule" min="1" placeholder="5" style="width:100%;padding:6px;box-sizing:border-box;"></label>
             </div>
             <div class="config-row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
                 <label>Username:<br><input type="text" id="smtpUsername" placeholder="user@domain.com" style="width:100%;padding:6px;box-sizing:border-box;"></label>
@@ -418,6 +425,14 @@
                     <input type="checkbox" id="smtpUseTls"> Use TLS (STARTTLS)
                 </label>
             </div>
+            <div id="smtpFinanceRow" class="config-row" style="display:none;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
+                <label>Default CC (separate with ; or ,):<br><textarea id="smtpDefaultCc" rows="4" placeholder="accounts@domain.com; manager@domain.com" style="width:100%;padding:6px;box-sizing:border-box;"></textarea></label>
+                <label>Signature:<br><textarea id="smtpSignature" rows="4" placeholder="Mr. Name&#10;Accounts &amp; Finance Department&#10;Company, Address" style="width:100%;padding:6px;box-sizing:border-box;"></textarea></label>
+            </div>
+            <p id="smtpFinanceHint" style="display:none;font-size:11px;color:#718096;margin:8px 0 0;">
+                Until a finance config is saved, finance mail goes out through the General account.
+                Both CC and the mail text can still be edited on FIN01 before each send.
+            </p>
         </div>
     </div>
 
@@ -1717,8 +1732,16 @@ async function submitReopen() {
 
 // ── Mail Tab ─────────────────────────────────────────────────────────────────
 async function loadSmtpConfig() {
-    const res = await fetch('/admin/api/smtp-config');
+    const scope = document.getElementById('smtpScope').value;
+    const fin = scope === 'finance';
+    document.getElementById('smtpFinanceRow').style.display = fin ? 'grid' : 'none';
+    document.getElementById('smtpFinanceHint').style.display = fin ? 'block' : 'none';
+    // The queue runs on one schedule — the General one.
+    document.getElementById('smtpScheduleWrap').style.visibility = fin ? 'hidden' : 'visible';
+    const res = await fetch('/admin/api/smtp-config?scope=' + scope);
     const cfg = await res.json();
+    document.getElementById('smtpDefaultCc').value  = cfg.default_cc || '';
+    document.getElementById('smtpSignature').value  = cfg.signature || '';
     document.getElementById('smtpEnabled').checked  = !!cfg.is_enabled;
     document.getElementById('smtpHost').value        = cfg.host || 'smtp-mail.outlook.com';
     document.getElementById('smtpPort').value        = cfg.port || 587;
@@ -1734,6 +1757,9 @@ async function saveSmtpConfig() {
     const status = document.getElementById('smtpStatus');
     status.textContent = 'Saving...'; status.style.color = '#c05621';
     const data = {
+        scope:            document.getElementById('smtpScope').value,
+        default_cc:       document.getElementById('smtpDefaultCc').value.trim(),
+        signature:        document.getElementById('smtpSignature').value.trim(),
         host:             document.getElementById('smtpHost').value.trim(),
         port:             parseInt(document.getElementById('smtpPort').value) || 587,
         username:         document.getElementById('smtpUsername').value.trim(),
@@ -1783,7 +1809,7 @@ async function loadMailQueue() {
     document.getElementById('mailQueueBody').innerHTML = rows.map(r => `
         <tr>
             <td>${r.id}</td>
-            <td style="font-size:11px;">${r.to_email}<br><span style="color:#718096;">${r.to_name||''}</span></td>
+            <td style="font-size:11px;">${r.to_email}${r.cc_email ? '<br><span style="color:#718096;">cc: ' + r.cc_email + '</span>' : ''}<br><span style="color:#718096;">${r.to_name||''}${r.scope === 'finance' ? ' · finance' : ''}</span></td>
             <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${(r.subject||'').replace(/"/g,'&quot;')}">${r.subject||''}</td>
             <td><span style="background:${statusBg[r.status]||'#e2e8f0'};color:${statusColors[r.status]||'#2d3748'};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">${r.status}</span></td>
             <td style="text-align:center;">${r.retry_count}/${r.max_retries}</td>
