@@ -9,7 +9,7 @@ from datetime import datetime
 from database import get_db, get_cursor
 
 # Display name on every outgoing mail, unless smtp_config overrides it.
-FROM_NAME = 'JSW JNPA Liquid Terminals - Portbird JNPA'
+FROM_NAME = 'Portbird'
 
 
 def build_approval_mail_html(
@@ -46,7 +46,7 @@ def build_approval_mail_html(
 
   <!-- Header -->
   <div style="text-align:center;margin-bottom:24px;">
-    <h2 style="color:#2d3748;font-size:20px;margin:0;letter-spacing:-0.3px;">Portbird <span style="color:#ec1c24;">&#x2022;</span> DPPL</h2>
+    <h2 style="color:#2d3748;font-size:20px;margin:0;letter-spacing:-0.3px;">Portbird</h2>
     <p style="color:#718096;font-size:12px;margin:4px 0 0;">{subtitle}</p>
   </div>
 
@@ -88,7 +88,7 @@ def build_approval_mail_html(
 
   <!-- Footer -->
   <p style="text-align:center;color:#a0aec0;font-size:10px;margin:18px 0 0;">
-    Portbird &mdash; DPPL &nbsp;|&nbsp; Port Management System
+    Portbird &nbsp;|&nbsp; Port Management System
     <br>This is an automated notification. Please do not reply to this email.
   </p>
 

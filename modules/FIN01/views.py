@@ -21,7 +21,7 @@ def _queue_bill_approval_request(bill_id, bill_number, customer_name, total_amou
     notify_module_approver(
         module_code='FIN01',
         ref_id=bill_id,
-        subject=f"[Portbird DPPL] Bill {bill_number} — Pending Approval",
+        subject=f"[Portbird] Bill {bill_number} — Pending Approval",
         body_html=build_approval_mail_html(
             approver_name=info.get('username'),
             action_label='Pending Approval',

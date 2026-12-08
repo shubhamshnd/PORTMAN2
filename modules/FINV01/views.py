@@ -79,7 +79,7 @@ def _queue_invoice_review_request(invoice_id, invoice_number, customer_name, tot
     notify_module_approver(
         module_code=MODULE_CODE,
         ref_id=invoice_id,
-        subject=f"[Portbird DPPL] Invoice {invoice_number} — Review Required",
+        subject=f"[Portbird] Invoice {invoice_number} — Review Required",
         fallback_module='FIN01',
         body_html=build_approval_mail_html(
             approver_name=info.get('username'),

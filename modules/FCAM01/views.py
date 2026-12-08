@@ -18,7 +18,7 @@ def _queue_agreement_approval_request(agreement_id, agreement_code, customer_nam
     notify_module_approver(
         module_code='FCAM01',
         ref_id=agreement_id,
-        subject=f"[Portbird DPPL] Agreement {agreement_code} — Pending Approval",
+        subject=f"[Portbird] Agreement {agreement_code} — Pending Approval",
         body_html=build_approval_mail_html(
             approver_name=info.get('username'),
             action_label='Pending Approval',

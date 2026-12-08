@@ -326,7 +326,7 @@ def send_otp():
     body_html = f"""
     <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#f7fafc;border-radius:10px;">
       <div style="text-align:center;margin-bottom:24px;">
-        <h2 style="color:#2d3748;font-size:20px;margin:0;">Portbird - DPPL</h2>
+        <h2 style="color:#2d3748;font-size:20px;margin:0;">Portbird</h2>
         <p style="color:#718096;font-size:13px;margin:4px 0 0;">Password Reset Request</p>
       </div>
       <div style="background:#fff;border-radius:8px;padding:24px;border:1px solid #e2e8f0;">
@@ -344,12 +344,12 @@ def send_otp():
         <p style="color:#4a90d9;font-size:11px;word-break:break-all;margin:0 0 16px;">{login_url}</p>
         <p style="color:#a0aec0;font-size:11px;margin:0;">If you did not request this, you can safely ignore this email.</p>
       </div>
-      <p style="text-align:center;color:#a0aec0;font-size:10px;margin:16px 0 0;">Portbird - DPPL &mdash; Port Management System</p>
+      <p style="text-align:center;color:#a0aec0;font-size:10px;margin:16px 0 0;">Portbird &mdash; Port Management System</p>
     </div>
     """
 
     queue_mail(email, user['username'],
-               'Password Reset OTP - Portbird DPPL', body_html, 'AUTH', user['id'])
+               'Password Reset OTP - Portbird', body_html, 'AUTH', user['id'])
     threading.Thread(target=process_mail_queue, daemon=True).start()
 
     return jsonify({'success': True})

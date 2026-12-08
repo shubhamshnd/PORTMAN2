@@ -420,7 +420,7 @@
             </div>
             <div class="config-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:10px;">
                 <label>From Email:<br><input type="text" id="smtpFromEmail" placeholder="noreply@domain.com" style="width:100%;padding:6px;box-sizing:border-box;"></label>
-                <label>From Name:<br><input type="text" id="smtpFromName" placeholder="Portbird - JNPA" style="width:100%;padding:6px;box-sizing:border-box;"></label>
+                <label>From Name:<br><input type="text" id="smtpFromName" placeholder="Portbird" style="width:100%;padding:6px;box-sizing:border-box;"></label>
                 <label style="display:flex;align-items:center;gap:8px;padding-top:20px;">
                     <input type="checkbox" id="smtpUseTls"> Use TLS (STARTTLS)
                 </label>
@@ -1748,7 +1748,7 @@ async function loadSmtpConfig() {
     document.getElementById('smtpUsername').value    = cfg.username || '';
     document.getElementById('smtpPassword').value    = cfg.password || '';
     document.getElementById('smtpFromEmail').value   = cfg.from_email || '';
-    document.getElementById('smtpFromName').value    = cfg.from_name || 'Portbird JNPA';
+    document.getElementById('smtpFromName').value    = cfg.from_name || 'Portbird';
     document.getElementById('smtpUseTls').checked    = cfg.use_tls !== false;
     document.getElementById('smtpSchedule').value    = cfg.schedule_minutes || 5;
 }
@@ -1765,7 +1765,7 @@ async function saveSmtpConfig() {
         username:         document.getElementById('smtpUsername').value.trim(),
         password:         document.getElementById('smtpPassword').value,
         from_email:       document.getElementById('smtpFromEmail').value.trim(),
-        from_name:        document.getElementById('smtpFromName').value.trim() || 'Portbird JNPA',
+        from_name:        document.getElementById('smtpFromName').value.trim() || 'Portbird',
         use_tls:          document.getElementById('smtpUseTls').checked,
         is_enabled:       document.getElementById('smtpEnabled').checked,
         schedule_minutes: parseInt(document.getElementById('smtpSchedule').value) || 5,
@@ -1789,7 +1789,7 @@ async function sendTestMail() {
         username:   document.getElementById('smtpUsername').value.trim(),
         password:   document.getElementById('smtpPassword').value,
         from_email: document.getElementById('smtpFromEmail').value.trim(),
-        from_name:  document.getElementById('smtpFromName').value.trim() || 'Portbird JNPA',
+        from_name:  document.getElementById('smtpFromName').value.trim() || 'Portbird',
         use_tls:    document.getElementById('smtpUseTls').checked,
     };
     const res = await fetch('/admin/api/smtp-config/test', {

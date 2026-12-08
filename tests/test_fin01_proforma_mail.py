@@ -41,9 +41,10 @@ def test_plain_mail_is_unchanged_by_the_attachment_support():
     assert len(msg.get_payload()) == 1
 
 
-def test_from_name_is_the_jsw_one_and_config_still_wins():
-    assert 'JSW JNPA Liquid Terminals' in mail_service.build_message(_row(), CFG)['From']
-    assert 'Portman' not in mail_service.build_message(_row(), CFG)['From']
+def test_from_name_is_plain_portbird_and_config_still_wins():
+    frm = mail_service.build_message(_row(), CFG)['From']
+    assert frm.startswith('Portbird <')
+    assert 'DPPL' not in frm and 'Portman' not in frm
     override = dict(CFG, from_name='Something Else')
     assert mail_service.build_message(_row(), override)['From'].startswith('Something Else')
 

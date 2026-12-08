@@ -241,7 +241,7 @@ def close():
             _queue_mail(
                 to_email=approver_email,
                 to_name=approver_name,
-                subject=f"[Portbird DPPL] LDUD {doc_num} — {close_type}",
+                subject=f"[Portbird] LDUD {doc_num} — {close_type}",
                 body_html=_build_approval_mail_html(
                     approver_name=approver_name,
                     action_label=close_type,

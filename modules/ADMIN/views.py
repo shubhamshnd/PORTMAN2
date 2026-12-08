@@ -171,7 +171,7 @@ def send_reset_email():
     body_html = f"""
     <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#f7fafc;border-radius:10px;">
       <div style="text-align:center;margin-bottom:24px;">
-        <h2 style="color:#2d3748;font-size:20px;margin:0;">Portbird - DPPL</h2>
+        <h2 style="color:#2d3748;font-size:20px;margin:0;">Portbird</h2>
         <p style="color:#718096;font-size:13px;margin:4px 0 0;">Password Reset Request</p>
       </div>
       <div style="background:#fff;border-radius:8px;padding:24px;border:1px solid #e2e8f0;">
@@ -189,12 +189,12 @@ def send_reset_email():
         <p style="color:#4a90d9;font-size:11px;word-break:break-all;margin:0 0 16px;">{login_url}</p>
         <p style="color:#a0aec0;font-size:11px;margin:0;">If you did not expect this email, please contact your administrator.</p>
       </div>
-      <p style="text-align:center;color:#a0aec0;font-size:10px;margin:16px 0 0;">Portbird - DPPL &mdash; Port Management System</p>
+      <p style="text-align:center;color:#a0aec0;font-size:10px;margin:16px 0 0;">Portbird &mdash; Port Management System</p>
     </div>
     """
 
     queue_mail(user['email'], user['username'],
-               'Password Reset OTP - Portbird DPPL', body_html, 'ADMIN', user_id)
+               'Password Reset OTP - Portbird', body_html, 'ADMIN', user_id)
 
     # Fire off a send attempt in background
     threading.Thread(target=process_mail_queue, daemon=True).start()
@@ -638,11 +638,11 @@ def test_smtp_config():
         return jsonify({'error': 'Recipient email is required.'}), 400
     try:
         msg = MIMEMultipart('alternative')
-        msg['Subject'] = 'Portbird JNPA SMTP Test'
-        msg['From'] = f"{data.get('from_name') or 'Portbird JNPA'} <{data.get('from_email')}>"
+        msg['Subject'] = 'Portbird SMTP Test'
+        msg['From'] = f"{data.get('from_name') or 'Portbird'} <{data.get('from_email')}>"
         msg['To'] = to_email
         msg.attach(MIMEText(
-            f"This is a test email from Portbird JNPA sent by {session.get('username')}. "
+            f"This is a test email from Portbird sent by {session.get('username')}. "
             "If you received this, SMTP is configured correctly.", 'plain'))
 
         server = smtplib.SMTP(data.get('host'), int(data.get('port') or 587), timeout=15)
@@ -809,11 +809,11 @@ def _notify_reopen(module, record_id, comment, username):
                 '<p>' + module + ' record <strong>#' + str(record_id) + '</strong> has been '
                 '<strong>sent back to Draft</strong> by <strong>' + str(username) + '</strong>.</p>'
                 '<p><strong>Reason:</strong> ' + comment + '</p>'
-                '<p>Please review and resubmit in Portbird JNPA.</p>'
+                '<p>Please review and resubmit in Portbird.</p>'
                 '<hr><p style="color:#888;font-size:11px;">'
-                'Automated notification from Portbird JNPA.</p>')
+                'Automated notification from Portbird.</p>')
         queue_mail(u['email'], u['username'],
-                   '[Portbird JNPA] ' + module + ' Record #' + str(record_id) +
+                   '[Portbird] ' + module + ' Record #' + str(record_id) +
                    ' - Sent Back to Draft',
                    body, module, record_id)
         trigger_mail_processing()
