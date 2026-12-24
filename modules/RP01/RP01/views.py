@@ -6,6 +6,7 @@ from . import bp
 from database import get_db, get_cursor, get_user_permissions
 
 MODULE_CODE = 'RP01'
+ACCESS_DENIED_MESSAGE = 'Access Denied. You do not have permission to access this module.'
 
 
 def login_required(f):
@@ -23,10 +24,20 @@ def get_perms():
     return get_user_permissions(session.get('user_id'), MODULE_CODE)
 
 
+def _deny_json(include_success=False):
+    payload = {'error': ACCESS_DENIED_MESSAGE}
+    if include_success:
+        payload['success'] = False
+    return jsonify(payload), 403
+
+
 @bp.route('/module/RP01/')
 @login_required
 def index():
-    return render_template('rp01.html', username=session.get('username'))
+    perms = get_perms()
+    if not perms.get('can_read'):
+        return render_template('no_access.html'), 403
+    return render_template('rp01.html', permissions=perms, username=session.get('username'))
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -171,8 +182,8 @@ def _grid_cols(columns, num_cols, dt_cols=frozenset()):
 
 def _do_upload(parse_fn, table, db_cols):
     perms = get_perms()
-    if not (perms.get('can_add') and perms.get('can_delete')):
-        return jsonify({'error': 'Upload replaces all data — add + delete permission required'}), 403
+    if not perms.get('can_read') or not (perms.get('can_add') and perms.get('can_delete')):
+        return _deny_json(include_success=True)
     file = request.files.get('file')
     if not file:
         return jsonify({'error': 'No file uploaded'}), 400
@@ -251,12 +262,16 @@ def mis_history_page():
 @bp.route('/api/module/RP01/mis-history/template')
 @login_required
 def mis_template():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     return _csv_template(MIS_COLUMNS, 'MIS_History_Template.csv')
 
 
 @bp.route('/api/module/RP01/mis-history/summary')
 @login_required
 def mis_summary():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     conn = get_db()
     cur = get_cursor(conn)
     cur.execute('''
@@ -279,6 +294,8 @@ def mis_summary():
 @bp.route('/api/module/RP01/mis-history/data')
 @login_required
 def mis_data():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     return _paged_data('mis_history')
 
 
@@ -382,12 +399,16 @@ def vm_page():
 @bp.route('/api/module/RP01/vessel-master/template')
 @login_required
 def vm_template():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     return _csv_template(VM_COLUMNS, 'Vessel_Master_Template.csv')
 
 
 @bp.route('/api/module/RP01/vessel-master/summary')
 @login_required
 def vm_summary():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     conn = get_db()
     cur = get_cursor(conn)
     cur.execute('''
@@ -408,6 +429,8 @@ def vm_summary():
 @bp.route('/api/module/RP01/vessel-master/data')
 @login_required
 def vm_data():
+    if not get_perms().get('can_read'):
+        return _deny_json()
     return _paged_data('mis_vessel_master')
 
 
